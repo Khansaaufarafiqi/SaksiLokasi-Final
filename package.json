@@ -1,0 +1,30 @@
+{
+  "name": "saksi-lokasi",
+  "private": true,
+  "version": "1.0.0",
+  "description": "SaksiLokasi - Aplikasi web mobile-first (PWA) pelaporan lapangan dengan watermark forensik, kompresi browser, keamanan Web Crypto, dan distribusi adaptif.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "dev:client": "VITE_APP_MODE=client vite --host",
+    "dev:server": "VITE_APP_MODE=server vite --host",
+    "build": "vite build",
+    "build:apk": "VITE_APP_MODE=client vite build",
+    "build:server": "VITE_APP_MODE=server vite build",
+    "preview": "vite preview --host",
+    "server": "node server/standaloneServer.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "lucide-react": "^0.460.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.15",
+    "vite": "^5.4.11"
+  }
+}

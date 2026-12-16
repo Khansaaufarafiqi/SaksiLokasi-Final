@@ -148,7 +148,7 @@ export default function ReportHistory({
             const isPlaying = playingId === rep.reportId;
             const lat = Number(rep.gps?.lat ?? 0);
             const lng = Number(rep.gps?.lng ?? 0);
-            const mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+            const mapsUrl = `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
 
             return (
               <article

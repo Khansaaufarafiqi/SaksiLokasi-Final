@@ -182,8 +182,13 @@ export default function Screen3Adaptive({
       setHistorySavedInfo(saved);
 
       // Kirim langsung ke tabel `laporan_saksi` di Supabase saat mencapai 100%
-      const lat = Number(baseEntry.gps.lat ?? 0).toFixed(6);
-      const lng = Number(baseEntry.gps.lng ?? 0).toFixed(6);
+      const hasValidCoords =
+        baseEntry.gps?.lat != null &&
+        baseEntry.gps?.lng != null &&
+        Number.isFinite(Number(baseEntry.gps.lat)) &&
+        Number.isFinite(Number(baseEntry.gps.lng));
+      const lat = (hasValidCoords ? Number(baseEntry.gps.lat) : 0).toFixed(6);
+      const lng = (hasValidCoords ? Number(baseEntry.gps.lng) : 0).toFixed(6);
       const supabaseResult = await insertReportToSupabase({
         id_laporan: baseEntry.reportId,
         id_pelapor: baseEntry.reporterId,

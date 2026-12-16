@@ -602,7 +602,7 @@ export default function ServerDashboard({
             {serverReports.map((rep) => {
               const lat = Number(rep.gps?.lat ?? 0);
               const lng = Number(rep.gps?.lng ?? 0);
-              const mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+              const mapsUrl = `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
               const isVerifying = Boolean(verifyingIds[rep.reportId]);
               const integrity = rep.integrityCheck;
               const receivedDisplay =
@@ -918,7 +918,7 @@ export default function ServerDashboard({
                   {serverReports.map((rep) => {
                     const lat = Number(rep.gps?.lat ?? 0);
                     const lng = Number(rep.gps?.lng ?? 0);
-                    const mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+                    const mapsUrl = `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
                     const isVerifying = Boolean(verifyingIds[rep.reportId]);
                     const integrity = rep.integrityCheck;
                     const receivedDisplay =
@@ -943,7 +943,7 @@ export default function ServerDashboard({
                             {receivedDisplay} WIB
                           </p>
                           <p className="font-mono text-[11px] text-gray-600">
-                            {lat.toFixed(5)}, {lng.toFixed(5)}
+                            {lat.toFixed(6)}, {lng.toFixed(6)}
                           </p>
                           <a
                             href={mapsUrl}

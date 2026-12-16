@@ -18,6 +18,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Volume2,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   applyWatermarkToImage,
@@ -64,48 +65,89 @@ export default function Screen1Acquire({ reportDraft, setReportDraft, onNext, is
   const [micError, setMicError] = useState('');
   const [showStegoDetail, setShowStegoDetail] = useState(false);
 
-  // GPS auto-fetch
-  const [gpsStatus, setGpsStatus] = useState('Mencari sinyal GPS...');
+  // GPS auto-fetch (strategi dua tahap: High Accuracy -> Network/Wi-Fi fallback)
+  const [gpsStatus, setGpsStatus] = useState('Mengunci lokasi GPS...');
+  const [gpsState, setGpsState] = useState('loading'); // 'loading' | 'locked' | 'denied' | 'error'
+  const [isFetchingGps, setIsFetchingGps] = useState(false);
+
+  const hasValidGps =
+    reportDraft.gps?.lat != null &&
+    reportDraft.gps?.lng != null &&
+    Number.isFinite(Number(reportDraft.gps.lat)) &&
+    Number.isFinite(Number(reportDraft.gps.lng));
+
+  const applyGpsSuccess = (pos, sourceLabel) => {
+    const acc = Math.round(pos.coords.accuracy ?? 0);
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    setReportDraft((prev) => ({
+      ...prev,
+      gps: {
+        lat,
+        lng,
+        accuracy: acc,
+        source: sourceLabel,
+      },
+    }));
+    setGpsState('locked');
+    setGpsStatus(`Lokasi Terkunci (±${acc}m)`);
+    setIsFetchingGps(false);
+  };
+
+  const applyGpsFailure = (err) => {
+    if (err?.code === 1) {
+      setGpsState('denied');
+      setGpsStatus(
+        'Izin lokasi ditolak. Aktifkan izin lokasi di browser lalu tekan Perbarui GPS.'
+      );
+    } else if (err?.code === 3) {
+      setGpsState('error');
+      setGpsStatus(
+        'Gagal mengunci lokasi (timeout). Pastikan GPS/Wi-Fi aktif lalu tekan Perbarui GPS.'
+      );
+    } else {
+      setGpsState('error');
+      setGpsStatus(
+        'Lokasi tidak tersedia. Pastikan layanan lokasi aktif lalu tekan Perbarui GPS.'
+      );
+    }
+    setIsFetchingGps(false);
+  };
 
   const fetchGps = () => {
     if (!('geolocation' in navigator)) {
-      setGpsStatus('GPS Simulasi (Browser tidak mendukung Geolocation)');
+      setGpsState('error');
+      setGpsStatus('Browser tidak mendukung Geolocation.');
+      setIsFetchingGps(false);
       return;
     }
-    setGpsStatus('Memperbarui koordinat GPS...');
+
+    setIsFetchingGps(true);
+    setGpsState('loading');
+    setGpsStatus('Mengunci lokasi GPS...');
+
+    // Tahap 1: Akurasi tinggi (GPS perangkat)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const acc = Math.round(pos.coords.accuracy || 10);
-        setReportDraft((prev) => ({
-          ...prev,
-          gps: {
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            accuracy: acc,
-            source: 'GPS Perangkat',
-          },
-        }));
-        setGpsStatus(`GPS Perangkat Aktif (±${acc}m)`);
+        applyGpsSuccess(pos, 'GPS Perangkat');
       },
       (err) => {
-        const reason =
-          err?.code === 1
-            ? 'Izin lokasi ditolak'
-            : err?.code === 3
-            ? 'Sinyal GPS timeout'
-            : 'GPS tidak tersedia';
-        setReportDraft((prev) => ({
-          ...prev,
-          gps: {
-            lat: -6.2088,
-            lng: 106.8456,
-            accuracy: 12,
-            source: 'Simulasi Lapangan (Jakarta)',
+        if (err?.code === 1) {
+          applyGpsFailure(err);
+          return;
+        }
+        // Tahap 2: Fallback ke lokasi berbasis Wi-Fi / jaringan
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            applyGpsSuccess(pos, 'Lokasi Wi-Fi/Jaringan');
           },
-        }));
-        setGpsStatus(`${reason} — Pakai Simulasi (±12m)`);
+          (fallbackErr) => {
+            applyGpsFailure(fallbackErr);
+          },
+          { enableHighAccuracy: false, timeout: 15000, maximumAge: 0 }
+        );
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   };
 
@@ -329,9 +371,15 @@ export default function Screen1Acquire({ reportDraft, setReportDraft, onNext, is
         mediaPreviewUrl: previewUrl,
         mediaDimensions: null,
         invisibleWatermarkActive: true,
-        invisibleWatermarkPayload: `${meta.reporterId}|${meta.lat.toFixed(6)},${meta.lng.toFixed(
-          6
-        )}|${meta.timestampIso}`,
+        invisibleWatermarkPayload: `${meta.reporterId}|${
+          meta.lat != null && Number.isFinite(Number(meta.lat))
+            ? Number(meta.lat).toFixed(6)
+            : '0.000000'
+        },${
+          meta.lng != null && Number.isFinite(Number(meta.lng))
+            ? Number(meta.lng).toFixed(6)
+            : '0.000000'
+        }|${meta.timestampIso}`,
         capturedMetadata: meta,
         compressionResult: null,
         securityBundle: null,
@@ -609,24 +657,75 @@ export default function Screen1Acquire({ reportDraft, setReportDraft, onNext, is
         </div>
 
         {/* GPS */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-[#F3F4F6] px-3 py-2.5 border border-gray-200/70">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start gap-1.5 text-[11px] font-medium text-gray-600">
-              <MapPin className="h-3.5 w-3.5 text-[#C8102E] shrink-0 mt-0.5" />
-              <span className="leading-snug break-words">{gpsStatus}</span>
+        <div
+          className={`space-y-2.5 rounded-xl px-3 py-2.5 border ${
+            gpsState === 'denied' || gpsState === 'error'
+              ? 'bg-amber-50/80 border-amber-200'
+              : gpsState === 'locked'
+              ? 'bg-emerald-50/60 border-emerald-200'
+              : 'bg-[#F3F4F6] border-gray-200/70'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <div
+                className={`flex items-start gap-1.5 text-[11px] font-semibold ${
+                  gpsState === 'denied' || gpsState === 'error'
+                    ? 'text-amber-800'
+                    : gpsState === 'locked'
+                    ? 'text-emerald-800'
+                    : 'text-gray-600'
+                }`}
+              >
+                {gpsState === 'denied' || gpsState === 'error' ? (
+                  <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+                ) : (
+                  <MapPin className="h-3.5 w-3.5 text-[#C8102E] shrink-0 mt-0.5" />
+                )}
+                <span className="leading-snug break-words">{gpsStatus}</span>
+              </div>
+              <p className="mt-1 text-xs font-bold font-mono text-gray-900 break-all">
+                {hasValidGps
+                  ? `${Number(reportDraft.gps.lat).toFixed(6)}, ${Number(
+                      reportDraft.gps.lng
+                    ).toFixed(6)}`
+                  : 'Menunggu koordinat GPS...'}
+              </p>
             </div>
-            <p className="mt-1 text-xs font-bold font-mono text-gray-900 break-all">
-              {reportDraft.gps.lat.toFixed(6)}, {reportDraft.gps.lng.toFixed(6)}
-            </p>
+            <button
+              type="button"
+              onClick={fetchGps}
+              disabled={isFetchingGps}
+              className="shrink-0 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 border border-gray-200 hover:bg-gray-50 active:scale-95 transition disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-[#C8102E] ${isFetchingGps ? 'animate-spin' : ''}`}
+              />
+              <span>Perbarui GPS</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={fetchGps}
-            className="shrink-0 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 border border-gray-200 hover:bg-gray-50 active:scale-95 transition"
-          >
-            <RefreshCw className="h-3.5 w-3.5 text-[#C8102E]" />
-            <span>Perbarui GPS</span>
-          </button>
+
+          {hasValidGps && (() => {
+            const lat = Number(reportDraft.gps.lat);
+            const lng = Number(reportDraft.gps.lng);
+            const delta = 0.004;
+            const bbox = `${(lng - delta).toFixed(6)},${(lat - delta).toFixed(6)},${(
+              lng + delta
+            ).toFixed(6)},${(lat + delta).toFixed(6)}`;
+            const marker = `${lat.toFixed(6)},${lng.toFixed(6)}`;
+            const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${marker}`;
+            return (
+              <div className="overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+                <iframe
+                  title="Peta Mini Lokasi Pelapor (OpenStreetMap)"
+                  src={osmEmbedUrl}
+                  className="w-full h-40 border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+            );
+          })()}
         </div>
       </section>
 
@@ -745,8 +844,12 @@ export default function Screen1Acquire({ reportDraft, setReportDraft, onNext, is
               {/* Live HUD Overlay */}
               <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-3 text-white">
                 <p className="text-[11px] font-mono font-bold break-all">
-                  ID: {reportDraft.reporterId} • {reportDraft.gps.lat.toFixed(5)},{' '}
-                  {reportDraft.gps.lng.toFixed(5)}
+                  ID: {reportDraft.reporterId} •{' '}
+                  {hasValidGps
+                    ? `${Number(reportDraft.gps.lat).toFixed(6)}, ${Number(
+                        reportDraft.gps.lng
+                      ).toFixed(6)}`
+                    : 'Menunggu GPS...'}
                 </p>
                 <p className="text-[10px] font-mono text-gray-200">
                   {formatTimestampWIB(now)} WIB • Watermark otomatis

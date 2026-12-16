@@ -172,7 +172,7 @@ export function exportServerReportsAsCsv(reports) {
   const rows = reports.map((r) => {
     const lat = Number(r.gps?.lat ?? 0);
     const lng = Number(r.gps?.lng ?? 0);
-    const mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+    const mapsUrl = `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
     const integrityLabel = r.integrityCheck
       ? r.integrityCheck.verified
         ? 'Asli & Terverifikasi'

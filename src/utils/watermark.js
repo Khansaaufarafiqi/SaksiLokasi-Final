@@ -115,9 +115,14 @@ export async function applyWatermarkToImage(sourceBlob, metadata) {
     drawForensicWatermarkOverlay(ctx, width, height, metadata);
 
     // Sematkan watermark tak terlihat (steganografi LSB)
-    const stegoText = `${metadata.reporterId}|${metadata.lat.toFixed(6)},${metadata.lng.toFixed(
-      6
-    )}|${metadata.timestampIso}`;
+    const hasCoords =
+      metadata?.lat != null &&
+      metadata?.lng != null &&
+      Number.isFinite(Number(metadata.lat)) &&
+      Number.isFinite(Number(metadata.lng));
+    const stegoLat = hasCoords ? Number(metadata.lat).toFixed(6) : '0.000000';
+    const stegoLng = hasCoords ? Number(metadata.lng).toFixed(6) : '0.000000';
+    const stegoText = `${metadata.reporterId}|${stegoLat},${stegoLng}|${metadata.timestampIso}`;
     const imgData = ctx.getImageData(0, 0, width, height);
     const stegoEmbedded = embedInvisibleWatermark(imgData, stegoText);
     if (stegoEmbedded) {
@@ -163,9 +168,17 @@ export function drawForensicWatermarkOverlay(ctx, width, height, metadata) {
 
   // Susun baris metadata agar selalu muat di foto portrait maupun landscape
   const reporterId = metadata?.reporterId || 'USR-8842';
-  const latStr = Number(metadata?.lat ?? 0).toFixed(6);
-  const lngStr = Number(metadata?.lng ?? 0).toFixed(6);
-  const accStr = Math.round(metadata?.accuracy || 8);
+  const hasCoords =
+    metadata?.lat != null &&
+    metadata?.lng != null &&
+    Number.isFinite(Number(metadata.lat)) &&
+    Number.isFinite(Number(metadata.lng));
+  const latStr = hasCoords ? Number(metadata.lat).toFixed(6) : '-';
+  const lngStr = hasCoords ? Number(metadata.lng).toFixed(6) : '-';
+  const accStr =
+    metadata?.accuracy != null && Number.isFinite(Number(metadata.accuracy))
+      ? Math.round(Number(metadata.accuracy))
+      : '-';
   const timeStr = metadata?.timestampDisplay || '';
 
   const isNarrow = width < 760;

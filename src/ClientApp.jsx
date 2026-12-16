@@ -22,10 +22,10 @@ function createInitialDraft() {
     reporterId: 'USR-8842',
     notes: '',
     gps: {
-      lat: -6.2088,
-      lng: 106.8456,
-      accuracy: 12,
-      source: 'Menunggu GPS...',
+      lat: null,
+      lng: null,
+      accuracy: null,
+      source: 'Mengunci lokasi GPS...',
     },
     mediaType: null, // 'image' | 'video'
     mediaFileName: '',
